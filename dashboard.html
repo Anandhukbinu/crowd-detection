@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CrowdWatch Sentinel — Crowd Detection Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0c10;--surface:#111418;--surface2:#181c22;--surface3:#1e232c;
+  --border:#2a3040;--accent:#00e5ff;--danger:#ff3b3b;--warn:#ffaa00;--ok:#00e096;
+  --text:#e2e8f0;--muted:#64748b;--mono:'Share Tech Mono',monospace;--sans:'Barlow',sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;overflow-x:hidden;}
+.shell{display:grid;grid-template-rows:52px 1fr;height:100vh;}
+
+/* TOPBAR */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:20px;z-index:10;}
+.logo{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:2px;display:flex;align-items:center;gap:8px;}
+.logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1.8s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,229,255,.5);}50%{opacity:.7;box-shadow:0 0 0 6px rgba(0,229,255,0);}}
+.top-status{margin-left:auto;display:flex;gap:16px;align-items:center;}
+.chip{font-family:var(--mono);font-size:11px;padding:3px 10px;border-radius:4px;border:1px solid;}
+.chip.live{border-color:var(--ok);color:var(--ok);}
+.chip.alert{border-color:var(--danger);color:var(--danger);animation:blink .9s step-start infinite;}
+@keyframes blink{50%{opacity:0;}}
+.chip.warn{border-color:var(--warn);color:var(--warn);}
+.ts{font-family:var(--mono);font-size:11px;color:var(--muted);}
+
+/* MAIN GRID */
+.main{display:grid;grid-template-columns:220px 1fr 260px;grid-template-rows:auto auto 1fr;gap:1px;background:var(--border);overflow:hidden;}
+.panel{background:var(--surface);padding:16px;overflow:hidden;}
+.panel-title{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:6px;}
+.panel-title::before{content:'';display:block;width:3px;height:12px;background:var(--accent);border-radius:2px;}
+
+/* SIDEBARS */
+.sidebar-l{grid-column:1;grid-row:1/4;display:flex;flex-direction:column;gap:1px;background:var(--border);}
+.sidebar-l .panel{flex:1;}
+.sidebar-r{grid-column:3;grid-row:1/4;display:flex;flex-direction:column;gap:1px;background:var(--border);}
+.sidebar-r .panel{flex:1;}
+
+/* STAT CARDS */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px;}
+.stat{background:var(--surface2);border-radius:6px;padding:12px;border:1px solid var(--border);}
+.stat-label{font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:1px;margin-bottom:6px;}
+.stat-val{font-size:26px;font-weight:600;font-family:var(--mono);line-height:1;}
+.stat-val.danger{color:var(--danger);}
+.stat-val.ok{color:var(--ok);}
+.stat-val.warn{color:var(--warn);}
+.stat-val.accent{color:var(--accent);}
+.stat-delta{font-size:10px;margin-top:4px;color:var(--muted);}
+.stat-delta .up{color:var(--danger);}
+.stat-delta .dn{color:var(--ok);}
+
+/* ZONE GAUGES */
+.gauge-wrap{display:flex;align-items:center;gap:10px;padding:6px 0;}
+.gauge-bar{flex:1;height:4px;background:var(--surface3);border-radius:2px;overflow:hidden;}
+.gauge-fill{height:100%;border-radius:2px;transition:width .6s ease;}
+.gauge-label{font-family:var(--mono);font-size:10px;min-width:28px;text-align:right;}
+.gauge-zone{font-size:11px;color:var(--muted);min-width:80px;}
+
+/* CAMERA GRID */
+.cam-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.cam-feed{background:var(--surface2);border:1px solid var(--border);border-radius:6px;aspect-ratio:16/9;position:relative;overflow:hidden;}
+.cam-feed.alert-cam{border-color:var(--danger);}
+.cam-label{position:absolute;top:6px;left:8px;font-family:var(--mono);font-size:9px;color:var(--accent);letter-spacing:1px;z-index:2;}
+.cam-badge{position:absolute;top:6px;right:8px;font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:3px;z-index:2;}
+.cam-badge.ok{background:rgba(0,224,150,.15);color:var(--ok);border:1px solid rgba(0,224,150,.3);}
+.cam-badge.danger{background:rgba(255,59,59,.15);color:var(--danger);border:1px solid rgba(255,59,59,.3);}
+.cam-person-count{position:absolute;bottom:8px;left:8px;font-family:var(--mono);font-size:11px;color:var(--text);z-index:2;}
+.cam-boxes{position:absolute;inset:0;z-index:1;}
+.cbox{position:absolute;border:1.5px solid;border-radius:2px;}
+.cbox.ok-box{border-color:rgba(0,224,150,.7);}
+.cbox.danger-box{border-color:rgba(255,59,59,.8);}
+.cbox-dot{position:absolute;width:4px;height:4px;border-radius:50%;bottom:-6px;left:50%;transform:translateX(-50%);}
+
+/* CHARTS */
+.chart-wrap{position:relative;width:100%;height:180px;}
+
+/* ZONE LIST */
+.zone-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+.zone-item:last-child{border-bottom:none;}
+.zone-name{font-size:12px;flex:1;}
+.zone-count{font-family:var(--mono);font-size:12px;min-width:44px;text-align:right;}
+.zone-bar-wrap{flex:1;height:4px;background:var(--surface3);border-radius:2px;overflow:hidden;}
+.zone-bar{height:100%;border-radius:2px;transition:width .6s ease;}
+.zone-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+
+/* ALERT LOG */
+.alert-log{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;}
+.alert-log::-webkit-scrollbar{width:3px;}
+.alert-log::-webkit-scrollbar-thumb{background:var(--border);}
+.alert-item{background:var(--surface2);border-radius:5px;padding:8px 10px;border-left:3px solid;}
+.alert-item.a-danger{border-color:var(--danger);}
+.alert-item.a-warn{border-color:var(--warn);}
+.alert-item.a-ok{border-color:var(--ok);}
+.alert-type{font-family:var(--mono);font-size:10px;margin-bottom:3px;}
+.alert-msg{font-size:11px;color:var(--muted);line-height:1.4;}
+.alert-ts{font-family:var(--mono);font-size:9px;color:var(--border);margin-top:3px;}
+
+/* HEATMAP */
+.heatmap-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-top:4px;}
+.heat-cell{aspect-ratio:1;border-radius:3px;transition:background .8s ease;}
+
+/* META */
+.meta-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.meta-tag{font-family:var(--mono);font-size:10px;color:var(--muted);background:var(--surface2);padding:3px 8px;border-radius:3px;border:1px solid var(--border);}
+.meta-tag span{color:var(--accent);}
+
+/* CENTER */
+.center-top{grid-column:2;grid-row:1;}
+.center-mid{grid-column:2;grid-row:2;}
+.center-bot{grid-column:2;grid-row:3;}
+</style>
+</head>
+<body>
+<div class="shell">
+<div class="topbar">
+  <div class="logo"><div class="logo-dot"></div>CROWDWATCH · SENTINEL v2.4</div>
+  <div id="alert-chip" class="chip live">● LIVE</div>
+  <div id="warn-chip" class="chip warn" style="display:none">⚠ OVERCROWDING</div>
+  <div class="top-status">
+    <div class="meta-tag">CAMS <span id="cam-online">4/4</span></div>
+    <div class="meta-tag">FPS <span id="fps-val">28</span></div>
+    <div class="meta-tag">MODEL <span>YOLOv8n</span></div>
+    <div class="ts" id="clock"></div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="sidebar-l">
+    <div class="panel">
+      <div class="panel-title">Live Statistics</div>
+      <div class="stat-grid">
+        <div class="stat"><div class="stat-label">TOTAL</div><div class="stat-val accent" id="s-total">0</div><div class="stat-delta" id="d-total"></div></div>
+        <div class="stat"><div class="stat-label">CROWDED</div><div class="stat-val danger" id="s-crowd">0</div><div class="stat-delta" id="d-crowd"></div></div>
+        <div class="stat"><div class="stat-label">ALERTS</div><div class="stat-val warn" id="s-alerts">0</div></div>
+        <div class="stat"><div class="stat-label">SAFE</div><div class="stat-val ok" id="s-safe">0</div></div>
+      </div>
+      <div class="meta-row">
+        <div class="meta-tag">CONF <span>0.40</span></div>
+        <div class="meta-tag">DIST <span>75px</span></div>
+        <div class="meta-tag">THR <span>5</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Zone Density</div>
+      <div id="gauge-list"></div>
+    </div>
+    <div class="panel" style="flex:0 0 auto;">
+      <div class="panel-title">Density Heatmap</div>
+      <div class="heatmap-grid" id="heatmap"></div>
+    </div>
+  </div>
+
+  <div class="panel center-top">
+    <div class="panel-title">Camera Feeds</div>
+    <div class="cam-grid" id="cam-grid"></div>
+  </div>
+
+  <div class="panel center-mid">
+    <div class="panel-title">People Count — Last 60s</div>
+    <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+  </div>
+
+  <div class="panel center-bot">
+    <div class="panel-title">Zone Breakdown</div>
+    <div id="zone-list"></div>
+  </div>
+
+  <div class="sidebar-r">
+    <div class="panel">
+      <div class="panel-title">Alert Log</div>
+      <div class="alert-log" id="alert-log"></div>
+    </div>
+    <div class="panel" style="flex:0 0 auto;">
+      <div class="panel-title">Detection Distribution</div>
+      <div class="chart-wrap" style="height:160px;"><canvas id="barChart"></canvas></div>
+    </div>
+    <div class="panel" style="flex:0 0 auto;">
+      <div class="panel-title">System Status</div>
+      <div id="system-status"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const zones=[
+  {name:'Entrance A',max:20,color:'#00e5ff'},
+  {name:'Main Hall', max:40,color:'#ffaa00'},
+  {name:'Exit B',    max:15,color:'#00e096'},
+  {name:'Corridor 1',max:12,color:'#a78bfa'},
+  {name:'Lobby',     max:25,color:'#ff3b3b'},
+];
+let zoneData=zones.map(z=>({...z,current:0}));
+let totalHistory=Array(60).fill(0);
+let crowdHistory=Array(60).fill(0);
+let alertCount=0,tickCount=0,alertCooldown=0;
+let lineChart,barChart,prevTotal=0,prevCrowd=0;
+
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const fmtTime=d=>d.toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+function updateClock(){document.getElementById('clock').textContent=fmtTime(new Date());}
+
+function buildCams(){
+  const g=document.getElementById('cam-grid');g.innerHTML='';
+  ['CAM-01 · ENTRANCE A','CAM-02 · MAIN HALL','CAM-03 · EXIT B','CAM-04 · LOBBY'].forEach((lbl,i)=>{
+    const d=document.createElement('div');
+    d.className='cam-feed';d.id='cam-'+i;
+    d.innerHTML=`<div class="cam-label">${lbl}</div><div class="cam-badge ok" id="cb-${i}">NORMAL</div>
+    <div class="cam-boxes" id="cam-boxes-${i}"></div><div class="cam-person-count" id="cp-${i}">● 0 persons</div>`;
+    g.appendChild(d);
+  });
+}
+
+function drawCamBoxes(ci,count,alert){
+  const box=document.getElementById('cam-boxes-'+ci);
+  const cam=document.getElementById('cam-'+ci);
+  const badge=document.getElementById('cb-'+ci);
+  if(!box||!cam||!badge)return;
+  box.innerHTML='';
+  cam.className='cam-feed'+(alert?' alert-cam':'');
+  badge.className='cam-badge '+(alert?'danger':'ok');
+  badge.textContent=alert?'ALERT':'NORMAL';
+  const placed=[];
+  for(let i=0;i<Math.min(count,8);i++){
+    let tries=0,x,y;
+    do{x=rnd(5,75);y=rnd(5,65);tries++;}while(tries<20&&placed.some(p=>Math.abs(p[0]-x)<15&&Math.abs(p[1]-y)<15));
+    placed.push([x,y]);
+    const isAl=alert&&i<3;
+    const el=document.createElement('div');
+    el.className='cbox '+(isAl?'danger-box':'ok-box');
+    el.style.cssText=`left:${x}%;top:${y}%;width:${rnd(9,14)}%;height:${rnd(20,30)}%;`;
+    const dot=document.createElement('div');
+    dot.className='cbox-dot';
+    dot.style.background=isAl?'rgba(255,59,59,.9)':'rgba(0,224,150,.9)';
+    el.appendChild(dot);box.appendChild(el);
+  }
+  document.getElementById('cp-'+ci).textContent=`● ${count} person${count!==1?'s':''}`;
+}
+
+function buildGauges(){
+  const el=document.getElementById('gauge-list');el.innerHTML='';
+  zoneData.forEach((z,i)=>{
+    el.innerHTML+=`<div class="gauge-wrap"><div class="gauge-zone">${z.name}</div>
+    <div class="gauge-bar"><div class="gauge-fill" id="gf-${i}" style="background:${z.color};width:0%;"></div></div>
+    <div class="gauge-label" id="gv-${i}" style="color:${z.color};">0</div></div>`;
+  });
+}
+function updateGauges(){
+  zoneData.forEach((z,i)=>{
+    const pct=Math.round(z.current/z.max*100);
+    const gf=document.getElementById('gf-'+i);const gv=document.getElementById('gv-'+i);
+    if(gf)gf.style.width=pct+'%';if(gv)gv.textContent=z.current;
+  });
+}
+
+function buildHeatmap(){
+  const el=document.getElementById('heatmap');el.innerHTML='';
+  for(let i=0;i<64;i++){const c=document.createElement('div');c.className='heat-cell';c.id='hc-'+i;el.appendChild(c);}
+}
+function updateHeatmap(){
+  const total=zoneData.reduce((s,z)=>s+z.current,0);
+  for(let i=0;i<64;i++){
+    const c=document.getElementById('hc-'+i);if(!c)continue;
+    const base=total/(zones.length*10);const v=clamp(base+Math.random()*(base*0.8),0,1);
+    const r=Math.round(v*255);const g=Math.round((1-v)*120);const b=Math.round(v*80);
+    c.style.background=total===0?'#1e232c':`rgba(${r},${g},${b},${0.4+v*0.6})`;
+  }
+}
+
+function buildZoneList(){
+  const el=document.getElementById('zone-list');el.innerHTML='';
+  zoneData.forEach((z,i)=>{
+    el.innerHTML+=`<div class="zone-item">
+    <div class="zone-dot" style="background:${z.color}"></div>
+    <div class="zone-name">${z.name}</div>
+    <div class="zone-bar-wrap"><div class="zone-bar" id="zb-${i}" style="background:${z.color};width:0%;"></div></div>
+    <div class="zone-count" id="zc-${i}" style="color:${z.color};">0/${z.max}</div></div>`;
+  });
+}
+function updateZoneList(){
+  zoneData.forEach((z,i)=>{
+    const pct=Math.round(z.current/z.max*100);
+    const zb=document.getElementById('zb-'+i);const zc=document.getElementById('zc-'+i);
+    if(zb)zb.style.width=pct+'%';if(zc)zc.textContent=z.current+'/'+z.max;
+  });
+}
+
+function addAlert(type,msg){
+  const log=document.getElementById('alert-log');if(!log)return;
+  alertCount++;document.getElementById('s-alerts').textContent=alertCount;
+  const item=document.createElement('div');
+  item.className='alert-item a-'+type;
+  const labels={danger:'OVERCROWD',warn:'HIGH DENSITY',ok:'CLEARED'};
+  item.innerHTML=`<div class="alert-type" style="color:${type==='danger'?'var(--danger)':type==='warn'?'var(--warn)':'var(--ok)'};">${labels[type]||type.toUpperCase()}</div>
+  <div class="alert-msg">${msg}</div><div class="alert-ts">${fmtTime(new Date())}</div>`;
+  log.insertBefore(item,log.firstChild);
+  while(log.children.length>15)log.removeChild(log.lastChild);
+}
+
+function updateSystemStatus(){
+  const el=document.getElementById('system-status');if(!el)return;
+  const uptime=Math.floor(tickCount/10);const m=Math.floor(uptime/60),s=uptime%60;
+  el.innerHTML=`<div style="display:grid;gap:6px;font-family:var(--mono);font-size:11px;">
+  <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">UPTIME</span><span style="color:var(--ok)">${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}</span></div>
+  <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">CPU LOAD</span><span style="color:var(--accent)">${rnd(18,35)}%</span></div>
+  <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">GPU MEM</span><span style="color:var(--accent)">${rnd(800,1100)}MB</span></div>
+  <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">FRAMES</span><span style="color:var(--text)">${tickCount*28}</span></div>
+  <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">MODEL</span><span style="color:var(--ok)">LOADED</span></div>
+  <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">SOURCE</span><span style="color:var(--accent)">RTSP</span></div>
+  </div>`;
+}
+
+function initCharts(){
+  const lctx=document.getElementById('lineChart').getContext('2d');
+  lineChart=new Chart(lctx,{type:'line',data:{labels:Array(60).fill(''),datasets:[
+    {label:'Total',data:[...totalHistory],borderColor:'#00e5ff',backgroundColor:'rgba(0,229,255,.05)',tension:.4,pointRadius:0,borderWidth:1.5,fill:true},
+    {label:'Crowded',data:[...crowdHistory],borderColor:'#ff3b3b',backgroundColor:'rgba(255,59,59,.06)',tension:.4,pointRadius:0,borderWidth:1.5,fill:true},
+  ]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},
+    plugins:{legend:{display:false}},scales:{x:{display:false},y:{min:0,max:30,grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#64748b',font:{size:10},maxTicksLimit:5}}}}});
+
+  const bctx=document.getElementById('barChart').getContext('2d');
+  barChart=new Chart(bctx,{type:'bar',data:{labels:zones.map(z=>z.name.split(' ')[0]),
+    datasets:[{data:zones.map(()=>0),backgroundColor:zones.map(z=>z.color+'99'),borderColor:zones.map(z=>z.color),borderWidth:1,borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},plugins:{legend:{display:false}},
+    scales:{x:{grid:{display:false},ticks:{color:'#64748b',font:{size:9}}},y:{min:0,max:20,grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#64748b',font:{size:9},maxTicksLimit:4}}}}});
+}
+
+function tick(){
+  tickCount++;
+  document.getElementById('fps-val').textContent=rnd(24,30);
+  zoneData.forEach(z=>{z.current=clamp(z.current+Math.sign(rnd(0,z.max)-z.current)*rnd(0,3),0,z.max);});
+  const total=zoneData.reduce((s,z)=>s+z.current,0);
+  const crowded=zoneData.filter(z=>z.current/z.max>0.7).reduce((s,z)=>s+z.current,0);
+  document.getElementById('s-total').textContent=total;
+  document.getElementById('s-crowd').textContent=crowded;
+  document.getElementById('s-safe').textContent=total-crowded;
+  const dT=total-prevTotal,dC=crowded-prevCrowd;
+  const dtEl=document.getElementById('d-total');const dcEl=document.getElementById('d-crowd');
+  if(dtEl)dtEl.innerHTML=`<span class="${dT>0?'up':'dn'}">${dT>=0?'+':''}${dT} since last</span>`;
+  if(dcEl)dcEl.innerHTML=`<span class="${dC>0?'up':'dn'}">${dC>=0?'+':''}${dC} since last</span>`;
+  prevTotal=total;prevCrowd=crowded;
+  document.getElementById('warn-chip').style.display=crowded>8?'block':'none';
+  totalHistory.push(total);totalHistory.shift();
+  crowdHistory.push(crowded);crowdHistory.shift();
+  if(lineChart){lineChart.data.datasets[0].data=[...totalHistory];lineChart.data.datasets[1].data=[...crowdHistory];lineChart.update('none');}
+  if(barChart){barChart.data.datasets[0].data=zoneData.map(z=>z.current);barChart.update('none');}
+  [0,1,2,4].forEach((zi,ci)=>{const z=zoneData[zi];drawCamBoxes(ci,z.current,z.current/z.max>0.75);});
+  alertCooldown--;
+  if(alertCooldown<=0){
+    zoneData.forEach(z=>{
+      const pct=z.current/z.max;
+      if(pct>0.75){addAlert('danger',`${z.name}: ${z.current} people detected (${Math.round(pct*100)}% capacity)`);alertCooldown=rnd(8,20);}
+      else if(pct>0.55&&Math.random()<0.2){addAlert('warn',`${z.name}: Density rising — ${z.current}/${z.max}`);alertCooldown=rnd(5,12);}
+    });
+    if(alertCooldown<=0)alertCooldown=5;
+  }
+  updateGauges();updateZoneList();updateHeatmap();updateSystemStatus();
+}
+
+buildCams();buildHeatmap();buildZoneList();buildGauges();
+updateClock();setInterval(updateClock,1000);
+initCharts();setInterval(tick,1000);tick();
+</script>
+</body>
+</html>
